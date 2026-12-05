@@ -1,0 +1,35 @@
+components: 142 placeholder footprint: True
+saved /home/claude/gpslogger/fab/stage_place.kicad_pcb footprints 142
+segments, vias: (1157, 119)
+repairs: 0
+no fanout room: U5 18
+no fanout room: U5 29
+no fanout room: U5 94
+no fanout room: Q4 2
+no fanout room: R1 2
+no fanout room: R14 2
+no fanout room: C64 2
+no fanout room: U4 8
+no fanout room: C5 2
+no fanout room: C14 2
+no fanout room: D5 2
+no fanout room: D9 2
+no fanout room: R47 2
+no fanout room: C44 2
+fanout vias 114 failed 14
+stitch vias: 360
+unconnected: 12
+drc ran: True
+unconnected_items | Local override; Severity: error | @(8.5525 mm, 3.0500 mm): Pad 1 [/MOD_PWRKEY] of R40 on F.Cu | @(93.3800 mm, 8.2500 mm): Pad 5 [/MOD_PWRKEY] of U1 on F.Cu
+unconnected_items | Local override; Severity: error | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu
+unconnected_items | Local override; Severity: error | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu
+unconnected_items | Local override; Severity: error | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu
+unconnected_items | Local override; Severity: error | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu
+unconnected_items | Local override; Severity: error | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu
+unconnected_items | Local override; Severity: error | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu
+unconnected_items | Local override; Severity: error | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu
+unconnected_items | Local override; Severity: error | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu
+unconnected_items | Local override; Severity: error | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu
+unconnected_items | Local override; Severity: error | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu
+unconnected_items | Local override; Severity: error | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | @(0.2500 mm, 0.2500 mm): Zone [GND] on F.Cu | ** Found 0 Footprint errors **
+{'silk_edge_clearance': 4, 'isolated_copper': 2, 'unconnected_items': 12}
