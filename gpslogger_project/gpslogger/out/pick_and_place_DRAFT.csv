@@ -43,7 +43,7 @@ Ref,Val,Package,PosX,PosY,Rot,Side
 "F1","PTC 0.75A 1206","Fuse_1206_3216Metric",71.550000,-47.555000,90.000000,top
 "FID1","Fiducial","Fiducial_1mm_Mask2mm",10.000000,-60.200000,0.000000,top
 "FID2","Fiducial","Fiducial_1mm_Mask2mm",96.500000,-33.000000,0.000000,top
-"FID3","Fiducial","Fiducial_1mm_Mask2mm",50.000000,-59.500000,0.000000,top
+"FID3","Fiducial","Fiducial_1mm_Mask2mm",30.000000,-60.200000,0.000000,top
 "J1","USB-C (HRO TYPE-C-31-M-12)","USB_C_Receptacle_HRO_TYPE-C-31-M-12",68.000000,-57.600000,0.000000,top
 "J3","micro-SIM (JAE SF53S006)","microSIM_JAE_SF53S006VCBR2000",9.000000,-34.000000,0.000000,top
 "J4","U.FL LTE","U.FL_Hirose_U.FL-R-SMT-1_Vertical",23.000000,-3.200000,0.000000,top

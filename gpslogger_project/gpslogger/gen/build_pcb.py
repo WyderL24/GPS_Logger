@@ -26,7 +26,7 @@ FIXED = {
     'Q1': (12.5, 6.5, 0, 'F'), 'Q2': (13.0, 23.5, 0, 'F'), 'Q5': (68.0, 20.0, 0, 'F'),
     'SW1': (75.0, 6.0, 0, 'F'), 'SW2': (75.0, 12.0, 0, 'F'),
     'H1': (3.5, 3.5, 0, 'F'), 'H2': (96.5, 58.5, 0, 'F'), 'H3': (96.5, 3.5, 0, 'F'),
-    'FID1': (10.0, 60.2, 0, 'F'), 'FID2': (96.5, 33.0, 0, 'F'), 'FID3': (50.0, 59.5, 0, 'F'),
+    'FID1': (10.0, 60.2, 0, 'F'), 'FID2': (96.5, 33.0, 0, 'F'), 'FID3': (30.0, 60.2, 0, 'F'),
 }
 # decoupling / key passives anchored to a specific IC pad: ref -> (ic, pad)
 ANCHOR = {
@@ -258,12 +258,12 @@ def write_project(path):
            [("VBAT", '/VBAT_MOD'), ("RF", '/RF_ANT_M'), ("RF", '/RF_ANT_C'), ("RF", '/GNSS_ANT_M'), ("RF", '/GNSS_ANT_X'), ("RF", '/GNSS_ANT_C'),
             ("USB", '/USB_DP'), ("USB", '/USB_DN')]
     pro = {"meta": {"filename": "gpslogger.kicad_pro", "version": 1},
-           "board": {"design_settings": {"rules": {"min_clearance": 0.15, "min_track_width": 0.15, "min_via_diameter": 0.45,
+           "board": {"design_settings": {"rules": {"min_clearance": 0.127, "min_track_width": 0.127, "min_via_diameter": 0.45,
                                                     "min_through_hole_diameter": 0.2, "min_copper_edge_clearance": 0.3,
                                                     "min_hole_clearance": 0.25, "min_silk_clearance": 0.0},
             "rule_severities": {"silk_overlap": "ignore", "silk_over_copper": "ignore", "silk_edge_clearance": "warning", "lib_footprint_issues": "ignore", "text_height": "ignore", "lib_footprint_mismatch": "ignore", "footprint_type_mismatch": "ignore"}}},
-           "net_settings": {"classes": [cls("Default", 0.15, 0.2), cls("Power", 0.2, 0.5), cls("VBAT", 0.2, 0.8), cls("RF", 0.2, 0.35),
-                                        cls("USB", 0.15, 0.2)],
+           "net_settings": {"classes": [cls("Default", 0.127, 0.15, 0.5, 0.25), cls("Power", 0.2, 0.5), cls("VBAT", 0.2, 0.8), cls("RF", 0.2, 0.35),
+                                        cls("USB", 0.127, 0.2, 0.5, 0.25)],
                             "meta": {"version": 3}, "net_colors": None, "netclass_assignments": None,
                             "netclass_patterns": [{"netclass": c, "pattern": p} for c, p in pats]},
            "schematic": {"drawing": {"default_line_thickness": 6.0}}, "sheets": [["", "Root"]]}

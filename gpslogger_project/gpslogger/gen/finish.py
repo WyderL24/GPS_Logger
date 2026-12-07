@@ -14,6 +14,17 @@ def make_route_copy(src, dst_pcb, dst_dsn):
                 p.SetNetCode(0)
     for t in b.GetTracks():
         if t.GetNetCode() == gnd: t.SetNetCode(0)
+    import json
+    rp = os.path.join(os.path.dirname(__file__), '..', 'fab', 'pad_reserve.json')
+    for ref, num in (json.load(open(rp)) if os.path.exists(rp) else []):
+        ni = pcbnew.NETINFO_ITEM(b, f'GND_R{ref}{num}'); b.Add(ni)
+        for fp in b.GetFootprints():
+            if fp.GetReference() == ref:
+                for p in fp.Pads():
+                    if p.GetNumber() == num:
+                        p.SetNet(ni)
+                        v = pcbnew.PCB_VIA(b); v.SetPosition(p.GetPosition()); v.SetWidth(mm(0.45)); v.SetDrill(mm(0.2)); v.SetNet(ni)
+                        v.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu); b.Add(v)
     for ref, nums in (('U2', ('4', '8', '17')), ('U4', ('3', '9'))):
         ni = pcbnew.NETINFO_ITEM(b, f'GND_{ref}'); b.Add(ni)
         for fp in b.GetFootprints():
@@ -39,6 +50,14 @@ def keepout_zones(board):
     return zs
 
 SHAPE = lambda i, l: i.GetEffectiveShape(l)
+BASE_CLR = mm(0.127)
+
+def cclr(it):
+    try:
+        return max(BASE_CLR, it.GetEffectiveNetClass().GetClearance())
+    except Exception:
+        return mm(0.2)
+
 
 def free_for_via(board, pos, dia, net, items, clr, kos, drill=0.3):
     if any(k.GetDoNotAllowVias() and k.Outline().Collide(pos, mm(0.4)) for k in kos): return False
@@ -50,21 +69,23 @@ def free_for_via(board, pos, dia, net, items, clr, kos, drill=0.3):
     for it in items:
         if not bb.Intersects(it.GetBoundingBox()): continue
         holey = (it.GetDrillSize().x > 0) if it.GetClass() == 'PAD' else (it.GetClass() == 'PCB_VIA')
-        c = mm(1.0) if (it.GetClass() == 'PAD' and it.GetNetCode() == 0) else (mm(0.45) if holey else clr)
+        c = mm(1.0) if (it.GetClass() == 'PAD' and it.GetNetCode() == 0) else (mm(0.45) if holey else max(clr, cclr(it)))
         if it.GetNetCode() == net.GetNetCode() and not holey: continue
         for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
             if it.IsOnLayer(layer) and SHAPE(it, layer).Collide(vs, c): return False
     return True
 
-def track_free(board, a, b, layer, net, items, clr, kos):
-    t = pcbnew.PCB_TRACK(board); t.SetStart(a); t.SetEnd(b); t.SetWidth(mm(0.25)); t.SetLayer(layer); t.SetNet(net)
+def track_free(board, a, b, layer, net, items, clr, kos, width=0.25):
+    t = pcbnew.PCB_TRACK(board); t.SetStart(a); t.SetEnd(b); t.SetWidth(mm(width)); t.SetLayer(layer); t.SetNet(net)
     ts = t.GetEffectiveShape(layer)
     bb = t.GetBoundingBox(); bb.Inflate(mm(0.7))
-    mid = VECTOR2I((a.x + b.x) // 2, (a.y + b.y) // 2)
-    if any(k.GetDoNotAllowTracks() and (k.Outline().Collide(mid, mm(0.2)) or k.Outline().Collide(b, mm(0.2))) for k in kos): return False
+    L = max(1, int(math.hypot(b.x - a.x, b.y - a.y) / mm(0.3)))
+    for i in range(1, L + 1):
+        q = VECTOR2I(a.x + (b.x - a.x) * i // L, a.y + (b.y - a.y) * i // L)
+        if any(k.GetDoNotAllowTracks() and k.Outline().Collide(q, mm(0.2)) for k in kos): return False
     for it in items:
         if it.GetNetCode() == net.GetNetCode() or not it.IsOnLayer(layer) or not bb.Intersects(it.GetBoundingBox()): continue
-        if SHAPE(it, layer).Collide(ts, mm(1.0) if (it.GetClass() == 'PAD' and it.GetNetCode() == 0) else clr): return False
+        if SHAPE(it, layer).Collide(ts, mm(1.0) if (it.GetClass() == 'PAD' and it.GetNetCode() == 0) else max(clr, cclr(it))): return False
     return True
 
 
@@ -125,7 +146,7 @@ def repair_nets(board, kos):
                 if not (ia_.IsOnLayer(layer) and ib_.IsOnLayer(layer)): continue
                 for corner in (None, VECTOR2I(pa.x, pb.y), VECTOR2I(pb.x, pa.y)):
                     pts = [pa, pb] if corner is None else [pa, corner, pb]
-                    if all(track_free(board, s, e, layer, ni, allitems, mm(0.2), kos) for s, e in zip(pts, pts[1:])):
+                    if all(track_free(board, s, e, layer, ni, allitems, BASE_CLR, kos) for s, e in zip(pts, pts[1:])):
                         for s, e in zip(pts, pts[1:]):
                             t = pcbnew.PCB_TRACK(board); t.SetStart(s); t.SetEnd(e); t.SetWidth(w); t.SetLayer(layer); t.SetNet(ni); board.Add(t); allitems.append(t)
                         done = True; fixed += 1; break
@@ -135,6 +156,54 @@ def repair_nets(board, kos):
     return fixed
 
 import math
+
+
+
+def maze_rescue(board, p, layer, gnd, items, kos, radius=12.0, step=0.2):
+    """Grid BFS on `layer` from pad centre to the nearest spot where a GND via fits. Adds stub + via. Returns True on success."""
+    import collections
+    c = p.GetPosition()
+    r = mm(radius)
+    near = list(items)
+    box = pcbnew.BOX2I(VECTOR2I(c.x - r, c.y - r), VECTOR2I(2 * r, 2 * r))
+    near = [it for it in near if box.Intersects(it.GetBoundingBox())]
+    def seg_free(a, b):
+        return track_free(board, a, b, layer, gnd, near, BASE_CLR, kos, width=0.15)
+    n = int(radius / step)
+    start = (0, 0)
+    prev = {start: None}
+    dq = collections.deque([start])
+    dirs = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]
+    def pt(cell): return VECTOR2I(c.x + int(cell[0] * mm(step)), c.y + int(cell[1] * mm(step)))
+    expanded = 0
+    while dq and expanded < 25000:
+        cur = dq.popleft(); expanded += 1
+        if cur != start:
+            for dia, dr in ((0.6, 0.3), (0.45, 0.2)):
+                if free_for_via(board, pt(cur), mm(dia), gnd, near, BASE_CLR, kos, dr):
+                    path = []; k = cur
+                    while k is not None: path.append(pt(k)); k = prev[k]
+                    path.reverse()
+                    # merge collinear points
+                    pts = [path[0]]
+                    for i in range(1, len(path) - 1):
+                        a, b, d = pts[-1], path[i], path[i + 1]
+                        if (b.x - a.x) * (d.y - b.y) != (b.y - a.y) * (d.x - b.x): pts.append(b)
+                    pts.append(path[-1])
+                    for s, e in zip(pts, pts[1:]):
+                        t = pcbnew.PCB_TRACK(board); t.SetStart(s); t.SetEnd(e); t.SetWidth(mm(0.15)); t.SetLayer(layer); t.SetNet(gnd); board.Add(t); items.append(t)
+                    add_via(board, items, pt(cur), gnd, dia, dr)
+                    return True
+        for dx, dy in dirs:
+            nx = (cur[0] + dx, cur[1] + dy)
+            if nx in prev or abs(nx[0]) > n or abs(nx[1]) > n: continue
+            if seg_free(pt(cur), pt(nx)):
+                prev[nx] = cur; dq.append(nx)
+    return False
+
+
+VIA_IN_PAD = []
+FAILED = []
 
 
 def fanout(board, gnd, items, kos):
@@ -163,8 +232,8 @@ def fanout(board, gnd, items, kos):
             done = False
             for dx, dy, dia, dr in cands:
                 pos = VECTOR2I(c.x + mm(dx), c.y + mm(dy))
-                if not free_for_via(board, pos, mm(dia), gnd, items, mm(0.2), kos, dr): continue
-                if abs(dx) + abs(dy) > 0.01 and not track_free(board, c, pos, layer, gnd, items, mm(0.2), kos): continue
+                if not free_for_via(board, pos, mm(dia), gnd, items, BASE_CLR, kos, dr): continue
+                if abs(dx) + abs(dy) > 0.01 and not track_free(board, c, pos, layer, gnd, items, BASE_CLR, kos): continue
                 add_via(board, items, pos, gnd, dia, dr)
                 if abs(dx) + abs(dy) > 0.01:
                     t = pcbnew.PCB_TRACK(board); t.SetStart(c); t.SetEnd(pos); t.SetWidth(mm(0.25)); t.SetLayer(layer); t.SetNet(gnd)
@@ -178,13 +247,16 @@ def fanout(board, gnd, items, kos):
                     if math.hypot(q.x - c.x, q.y - c.y) > mm(7): break
                     for corner in (None, VECTOR2I(c.x, q.y), VECTOR2I(q.x, c.y)):
                         pts = [c, q] if corner is None else [c, corner, q]
-                        if all(track_free(board, s, e, layer, gnd, items, mm(0.2), kos) for s, e in zip(pts, pts[1:])):
+                        if all(track_free(board, s, e, layer, gnd, items, BASE_CLR, kos) for s, e in zip(pts, pts[1:])):
                             for s, e in zip(pts, pts[1:]):
                                 t = pcbnew.PCB_TRACK(board); t.SetStart(s); t.SetEnd(e); t.SetWidth(mm(0.25)); t.SetLayer(layer); t.SetNet(gnd)
                                 board.Add(t); items.append(t)
                             done = True; break
                     if done: break
-            if not done: nfail += 1; print('no fanout room:', fp.GetReference(), p.GetNumber())
+            if not done and maze_rescue(board, p, layer, gnd, items, kos): done = True; nfan += 1
+            if not done and min(p.GetSize().x, p.GetSize().y) >= mm(0.55) and free_for_via(board, c, mm(0.45), gnd, items, BASE_CLR, kos, 0.2):
+                add_via(board, items, c, gnd, 0.45, 0.2); VIA_IN_PAD.append(f'{fp.GetReference()}.{p.GetNumber()}'); done = True; nfan += 1
+            if not done: nfail += 1; FAILED.append([fp.GetReference(), p.GetNumber()]); print('no fanout room:', fp.GetReference(), p.GetNumber())
     return nfan, nfail
 
 
@@ -197,6 +269,9 @@ def prefanout(board):
 
 
 def finish(board):
+    for fp in board.GetFootprints():
+        if fp.GetReference() in ('J4', 'J5'): fp.Reference().SetLayer(pcbnew.F_Fab)
+        if fp.GetReference() == 'FID3': fp.SetPosition(VECTOR2I(mm(30.0), mm(60.2)))
     gnd = board.GetNetsByName()['GND']
     m = 0.25
     kos_pre = keepout_zones(board)
@@ -204,7 +279,7 @@ def finish(board):
     # SMD pads: solid connection to pours (tiny pads cannot host thermal spokes)
     for fp in board.GetFootprints():
         for p in fp.Pads():
-            if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD: p.SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+            if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD or fp.GetReference() in ('J1', 'J7', 'J8'): p.SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu):
         z = B.add_zone(board, {'GND': gnd}, 'GND', layer, B.rect(m, m, B.BW - m, B.BH - m), 0)
         outer = layer in (pcbnew.F_Cu, pcbnew.B_Cu)
@@ -222,11 +297,15 @@ def finish(board):
         x = 1.5
         while x < B.BW - 1.0:
             pos = VECTOR2I(mm(x), mm(y))
-            if free_for_via(board, pos, mm(0.6), gnd, items, mm(0.2), kos):
+            if free_for_via(board, pos, mm(0.6), gnd, items, BASE_CLR, kos):
                 add_via(board, items, pos, gnd); nv += 1
             x += step
         y += step
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     board.BuildConnectivity()
-    print('fanout vias', nfan, 'failed', nfail)
+    print('fanout vias', nfan, 'failed', nfail, 'via-in-pad:', VIA_IN_PAD)
+    import json, os
+    rp = os.path.join(os.path.dirname(__file__), '..', 'fab', 'pad_reserve.json')
+    old = json.load(open(rp)) if os.path.exists(rp) else []
+    json.dump(sorted({tuple(x) for x in old + FAILED}), open(rp, 'w'))
     return nv

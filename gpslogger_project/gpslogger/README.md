@@ -1,4 +1,4 @@
-# GPS Logger - ESP32-S3 + SIM7670E (KiCad 7)   **STATUS: DRAFT - NOT FABRICATION READY**
+# GPS Logger - ESP32-S3 + SIM7670E (KiCad 7)   **STATUS: fully routed, DRC clean - still DRAFT (placeholder modem footprint)**
 
 See `docs/KNOWN_ISSUES.md` first. `python3 gen/release_gate.py` must pass before ordering.
 

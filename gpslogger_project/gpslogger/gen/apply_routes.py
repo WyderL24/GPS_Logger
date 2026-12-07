@@ -44,6 +44,8 @@ def apply(board, ses_path):
         for vb in sexpr_blocks(nb, 'via'):
             m = re.match(r'\(via\s+"?Via\[[^\]]*\]_(\d+):(\d+)_um"?\s+([-\d.]+)\s+([-\d.]+)', vb)
             if not m: print('via?', vb[:60]); continue
+            _p = VECTOR2I(mm(float(m.group(3)) * unit), mm(-float(m.group(4)) * unit))
+            if any(t.GetClass() == 'PCB_VIA' and abs(t.GetPosition().x - _p.x) < 2000 and abs(t.GetPosition().y - _p.y) < 2000 for t in board.GetTracks()): continue
             via = pcbnew.PCB_VIA(board)
             via.SetPosition(VECTOR2I(mm(float(m.group(3)) * unit), mm(-float(m.group(4)) * unit)))
             via.SetViaType(pcbnew.VIATYPE_THROUGH)
